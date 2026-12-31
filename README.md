@@ -31,13 +31,14 @@
 1. [What you get](#what-you-get)
 2. [Getting started](#getting-started)
 3. [Your first webhook](#your-first-webhook)
-4. [Configuration](#configuration) · [Everyday commands](#everyday-commands)
-5. [Backup, restore and reset](#backup-restore-and-reset) · [Upgrading](#upgrading)
-6. [Community nodes](#community-nodes)
-7. [How it works](#how-it-works)
-8. [Troubleshooting](#troubleshooting)
-9. [Limits and security](#limits-and-security)
-10. [License](#license)
+4. [Ready-made workflows](#ready-made-workflows)
+5. [Community nodes](#community-nodes)
+6. [Configuration](#configuration) · [Everyday commands](#everyday-commands)
+7. [Backup, restore and reset](#backup-restore-and-reset) · [Upgrading](#upgrading)
+8. [How it works](#how-it-works)
+9. [Troubleshooting](#troubleshooting)
+10. [Limits and security](#limits-and-security)
+11. [License](#license)
 
 ---
 
@@ -142,6 +143,77 @@ The run appears under **Executions**. To see the raw requests, open the ngrok in
 
 > **Connecting Google, Slack or other OAuth accounts?** Sign in to n8n through the **public URL** first. Those services send you back to that address, and you need to be signed in there.
 
+## Ready-made workflows
+
+You don't have to start from a blank canvas. Thousands of people share their workflows, and you can import one and change it.
+
+<div align="center">
+
+| Where | What it is |
+|---|---|
+| [n8nworkflows.xyz](https://n8nworkflows.xyz/) | Independent catalog of 12,000+ workflows. Filter by category, node or difficulty |
+| [Its GitHub archive](https://github.com/nusquama/n8nworkflows.xyz) | The same project's workflows as files. Each folder has the JSON, a description and a screenshot |
+| [n8n.io/workflows](https://n8n.io/workflows/) | n8n's official template library, where the catalog's workflows come from |
+
+</div>
+
+Good places to start on n8nworkflows.xyz: [Beginner](https://n8nworkflows.xyz/complexity/beginner) · [Personal Productivity](https://n8nworkflows.xyz/categories/Personal%20Productivity) · [AI Chatbot](https://n8nworkflows.xyz/categories/AI%20Chatbot) · [Social Media](https://n8nworkflows.xyz/categories/Social%20Media) · [all categories](https://n8nworkflows.xyz/categories)
+
+### Import one
+
+1. Get the workflow's JSON: download the file, or copy its contents.
+2. In n8n, create a new workflow.
+3. Open the **⋯** menu at the top and choose **Import JSON**. If you copied it instead, click the canvas and paste with Ctrl+V (Cmd+V on Mac).
+4. Open each node with a warning and add your own credentials. Shared workflows don't include any.
+5. Replace the author's details, such as sheet IDs, email addresses and channel names.
+6. Run it once by hand and check the result, then **Publish** it.
+
+n8n 3 removed **Import from URL**, so older guides that mention it won't match what you see.
+
+If a node shows up as unknown, it's probably a [community node](#community-nodes) you need to install.
+
+> **Look before you run.** These workflows come from strangers. Check the Code and HTTP Request nodes to see what they do and where they send your data. Each workflow keeps its author's license, so check that before reusing one commercially.
+
+## Community nodes
+
+A workflow is what you build. A node is one step in it, such as "send an email". n8n comes with hundreds of nodes, and the community publishes thousands more on npm.
+
+### Install one
+
+Open **Settings → Community nodes → Install** and enter the npm package name. Installed nodes are saved with your data.
+
+n8n only allows nodes it has verified. To install any package from npm, add this to `.env` and run `docker compose up -d`:
+
+```env
+ALLOW_UNVERIFIED_NODES=true
+```
+
+Only do that for packages you trust: they run inside n8n and can reach your credentials. Read [n8n's notes on the risks](https://docs.n8n.io/integrations/community-nodes/risks) first.
+
+### Find one
+
+**[awesome-n8n](https://github.com/restyler/awesome-n8n)** ranks the 100 most downloaded community nodes, grouped by what they do. A ✅ there means n8n has verified the node, so it works without the setting above. Downloads include automated installs, so a high rank means popular, not safe.
+
+Some to start with:
+
+<div align="center">
+
+| Node | What it's for | Verified |
+|---|---|---|
+| [`@apify/n8n-nodes-apify`](https://www.npmjs.com/package/@apify/n8n-nodes-apify) | Run Apify's ready-made web scrapers | ✅ |
+| [`@mendable/n8n-nodes-firecrawl`](https://www.npmjs.com/package/@mendable/n8n-nodes-firecrawl) | Turn websites into clean data (official Firecrawl) | ✅ |
+| [`@tavily/n8n-nodes-tavily`](https://www.npmjs.com/package/@tavily/n8n-nodes-tavily) | Web search for AI agents | ✅ |
+| [`@elevenlabs/n8n-nodes-elevenlabs`](https://www.npmjs.com/package/@elevenlabs/n8n-nodes-elevenlabs) | Text to speech and voice AI | ✅ |
+| [`n8n-nodes-qdrant`](https://www.npmjs.com/package/n8n-nodes-qdrant) | Vector database, for AI that answers from your documents | ✅ |
+| [`n8n-nodes-resend`](https://www.npmjs.com/package/n8n-nodes-resend) | Send email through Resend | ✅ |
+| [`n8n-nodes-pdfco`](https://www.npmjs.com/package/n8n-nodes-pdfco) | Read, create and edit PDFs, with OCR | ✅ |
+| [`n8n-nodes-evolution-api`](https://www.npmjs.com/package/n8n-nodes-evolution-api) | WhatsApp messaging through Evolution API | No |
+| [`n8n-nodes-mcp`](https://www.npmjs.com/package/n8n-nodes-mcp) | Connect workflows to MCP servers | No |
+
+</div>
+
+"No" means you need `ALLOW_UNVERIFIED_NODES=true`. The nodes are free to install, but most connect to a service that needs its own account and may charge.
+
 ## Configuration
 
 Everything is in `.env`. Run `docker compose up -d` after changing it.
@@ -216,18 +288,6 @@ Versions are pinned, so n8n only changes when you decide.
 4. Run `docker compose up -d`.
 
 To go back, restore the backup with the old version numbers. An older n8n can't always read a newer database.
-
-## Community nodes
-
-Open **Settings → Community nodes → Install** and enter the npm package name. Installed nodes are saved with your data.
-
-n8n only allows nodes it has verified. To install any package from npm, add this to `.env` and run `docker compose up -d`:
-
-```env
-ALLOW_UNVERIFIED_NODES=true
-```
-
-Only do that for packages you trust: they run inside n8n and can reach your credentials.
 
 ## How it works
 
@@ -317,4 +377,4 @@ Something else is using port 5678 or 4040. Stop it, or change the middle number 
 
 [MIT](LICENSE) © 2026 Sharvin A/L Kanesan
 
-This covers the files in this repo. n8n has its own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/), and ngrok has its own terms.
+This covers the files in this repo. Linked workflows and community nodes belong to their authors. n8n has its own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/), and ngrok has its own terms.
