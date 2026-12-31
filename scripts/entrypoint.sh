@@ -1,39 +1,35 @@
 #!/bin/sh
 set -e
 
-# Install custom nodes if any are defined
-if [ -f "/home/node/.n8n/nodes/package.json" ]; then
-  printf "Checking for custom nodes in /home/node/.n8n/nodes/package.json...\n"
-  cd /home/node/.n8n/nodes
-  # Only run npm install if dependencies are present
-  if grep -q "\"dependencies\":\s*{\s*\"" package.json; then
-    printf "Installing custom nodes...\n"
-    npm install --production
-  else
-    printf "No custom nodes found in package.json dependencies.\n"
-  fi
-  cd /home/node
+# Admin account: n8n creates or updates the owner from these on every start.
+N8N_INSTANCE_OWNER_PASSWORD_HASH=$(node /scripts/hash-password.js)
+export N8N_INSTANCE_OWNER_PASSWORD_HASH
+export N8N_INSTANCE_OWNER_MANAGED_BY_ENV=true
+export N8N_INSTANCE_OWNER_EMAIL="$ADMIN_EMAIL"
+export N8N_INSTANCE_OWNER_FIRST_NAME=Admin
+export N8N_INSTANCE_OWNER_LAST_NAME=User
+unset ADMIN_PASSWORD
+
+# Public URL: ask ngrok for it so webhooks and OAuth callbacks use it.
+if [ -n "$NGROK_ENABLED" ]; then
+  echo "Waiting for ngrok..."
+  for _ in $(seq 1 15); do
+    N8N_WEBHOOK_URL=$(timeout 2 wget -qO- http://ngrok:4040/api/tunnels 2>/dev/null |
+      sed -n 's/.*"public_url":"\([^"]*\)".*/\1/p') || true
+    [ -n "$N8N_WEBHOOK_URL" ] && break
+    sleep 1
+  done
 fi
 
-NGROK_API="http://ngrok:4040/api/tunnels"
-
-printf "Waiting for ngrok to be ready...\n"
-# wait up to 30s for ngrok to publish a tunnel
-for i in $(seq 1 30); do
-  sleep 1
-  PUB_URL=$(node /home/node/scripts/get-tunnel.js "$NGROK_API")
-  
-  if [ -n "$PUB_URL" ]; then
-    break
-  fi
-done
-
-if [ -z "$PUB_URL" ]; then
-  printf "Warning: failed to fetch ngrok public_url; continuing without WEBHOOK_URL\n"
+if [ -n "$N8N_WEBHOOK_URL" ]; then
+  export N8N_WEBHOOK_URL
+  echo "Public URL: $N8N_WEBHOOK_URL"
+elif [ -n "$NGROK_ENABLED" ]; then
+  unset N8N_WEBHOOK_URL
+  echo "WARNING: ngrok gave no public URL, continuing local-only. Run: docker compose logs ngrok"
 else
-  printf "Found ngrok public URL: %s\n" "$PUB_URL"
-  export WEBHOOK_URL="$PUB_URL"
+  echo "No NGROK_AUTHTOKEN: local-only, no public URL"
 fi
+echo "Local URL: http://localhost:5678 (sign in as $ADMIN_EMAIL)"
 
-# Start n8n (without built-in tunnel as we use ngrok)
-exec n8n start --host=0.0.0.0 --port=5678
+exec n8n start

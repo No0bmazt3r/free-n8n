@@ -1,30 +1,55 @@
+name: free-n8n
+
 services:
   ngrok:
-    image: ngrok/ngrok:latest
+    image: ngrok/ngrok:3.39.17-alpine
+    # Without a token, idle instead of crash-looping; n8n then runs local-only.
+    entrypoint: ["sh", "-c"]
     command:
-      - http
-      - n8n:5678
+      - |
+        if [ -z "$$NGROK_AUTHTOKEN" ]; then
+          echo "NGROK_AUTHTOKEN is empty: no public URL, n8n is local-only"
+          exec tail -f /dev/null
+        fi
+        exec ngrok http n8n:5678 --config=/var/lib/ngrok/ngrok.yml --log=stdout
     environment:
-      - NGROK_AUTHTOKEN=${NGROK_AUTHTOKEN}
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
     ports:
-      - "4040:4040"
+      - "127.0.0.1:4040:4040"
     restart: unless-stopped
 
   n8n:
-    image: n8nio/n8n:latest
+    image: n8nio/n8n:3.7.8
     depends_on:
       - ngrok
     ports:
-      - "5678:5678"
+      - "127.0.0.1:5678:5678"
     volumes:
       - n8n_data:/home/node/.n8n
-      - ./scripts:/home/node/scripts
+      - ./scripts:/scripts:ro
     environment:
-      - GENERIC_TIMEZONE=${GENERIC_TIMEZONE}
-      - DB_TYPE=${DB_TYPE}
-      - DB_SQLITE_DATABASE=${DB_SQLITE_DATABASE}
-      - N8N_PROXY_HOPS=1
-    entrypoint: ["sh", "/home/node/scripts/entrypoint.sh"]
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set it in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env}
+      NGROK_ENABLED: ${NGROK_AUTHTOKEN:+true}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      N8N_PROXY_HOPS: 1
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_UNVERIFIED_PACKAGES_ENABLED: ${ALLOW_UNVERIFIED_NODES:-false}
+      N8N_RUNNERS_MODE: external
+      N8N_RUNNERS_BROKER_LISTEN_ADDRESS: 0.0.0.0
+      # Only reachable inside this compose network; port 5679 is never published.
+      N8N_RUNNERS_AUTH_TOKEN: &runner_token free-n8n-internal
+    entrypoint: ["sh", "/scripts/entrypoint.sh"]
+    restart: unless-stopped
+
+  # Runs JavaScript and Python Code nodes. Keep the version equal to n8n's.
+  runners:
+    image: n8nio/runners:3.7.8
+    depends_on:
+      - n8n
+    environment:
+      N8N_RUNNERS_TASK_BROKER_URI: http://n8n:5679
+      N8N_RUNNERS_AUTH_TOKEN: *runner_token
     restart: unless-stopped
 
 volumes:
